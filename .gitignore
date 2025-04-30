@@ -5,3 +5,7 @@ Assignment 2/NOTES
 
 Assignment 1/PintOS/threads/build
 
+.vscode/
+
+*.hwp
+*.pdf
