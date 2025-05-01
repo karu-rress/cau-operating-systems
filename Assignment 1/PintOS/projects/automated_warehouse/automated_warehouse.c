@@ -60,6 +60,14 @@ void run_automated_warehouse(char **argv) {
     parse_argument_area(path, num_robots, argv[3]);
 
     PLOG("Successfully parsed arguments");
+    printf("\nnumber of robots: %d\n", num_robots);
+    printf("robot path: ");
+    for (int i = 0; i < num_robots; i++) {
+        printf("%d -> %c\n", path[i].stuff_id, path[i].dock_id);
+    }
+
+
+
 
     // Create robots
     robots = calloc(num_robots, sizeof(struct robot));
