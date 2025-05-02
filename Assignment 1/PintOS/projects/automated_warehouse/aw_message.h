@@ -6,9 +6,6 @@
  * If you want to modify message structure, don't split it
  */
 struct message {
-    // Robot ID
-    int id;
-    
     //
     // To central control node
     //
@@ -28,7 +25,7 @@ struct message {
     int cmd;
 };
 
-/** 
+/**
  * Simple message box which can receive only one message from sender
 */
 struct message_box {
@@ -42,5 +39,12 @@ struct message_box {
 extern struct message_box* boxes_from_central_control_node;
 /** message boxes from robots to central control node */
 extern struct message_box* boxes_from_robots;
+
+void init_message_box(int num_robots);
+
+void send(struct message_box *restrict box, int robot_id, const struct message *restrict msg);
+void receive(struct message_box *restrict box, int robot_id, struct message *restrict msg);
+
+void destroy_message_box();
 
 #endif

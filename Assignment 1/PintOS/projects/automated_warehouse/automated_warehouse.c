@@ -63,7 +63,7 @@ void run_automated_warehouse(char **argv) {
     // initialize the list of blocked threads &
     // initialize the message box
     init_blocked_threads();
-    init_message_box();
+    init_message_box(num_robots);
 
     tid_t *threads = calloc(num_robots, sizeof(tid_t));
     for (int i = 0; i < num_robots; i++) {
@@ -76,11 +76,13 @@ void run_automated_warehouse(char **argv) {
 
     // Using main thread as a central control node.
 
-    // 각 로봇의 name 해제 필요.
-    // robots도 해제 필요.
     // threads도 해제 필요.
 
     destroy_message_box();
+    for (int i = 0; i < num_robots; i++)
+        free(robots[i].name);
+    free(robots);
+    free(path);
 }
 
 void parse_argument_area(struct robot_path *path, int num_robots, char *argv2) {
