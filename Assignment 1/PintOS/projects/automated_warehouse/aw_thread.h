@@ -7,6 +7,8 @@
 
 extern struct list blocked_threads;
 
+void init_blocked_threads();
+
 void block_thread();
 
 void unblock_threads();

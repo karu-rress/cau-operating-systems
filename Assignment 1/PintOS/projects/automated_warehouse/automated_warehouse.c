@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "threads/init.h"
@@ -10,6 +11,10 @@
 
 #include "projects/automated_warehouse/automated_warehouse.h"
 #include "projects/automated_warehouse/aw_manager.h"
+#include "projects/automated_warehouse/aw_message.h"
+
+// unit step for the simulation (ms)
+#define UNIT_STEP 1000
 
 struct robot *robots;
 
@@ -32,11 +37,58 @@ void test_thread(void *aux) {
     }
 }
 
-void parse_argument_area(struct robot_path *path, int num_robots, char *argv3) {
-    const char delim = ':';
+// entry point of simulator
+void run_automated_warehouse(char **argv) {
+    init_automated_warehouse(argv); // do not remove this
 
-    char *token = strtok(argv3, &delim);
+    // Parsing arguments
+    int num_robots = atoi(argv[1]);
+    struct robot_path *path = calloc(num_robots, sizeof(struct robot_path));
+    parse_argument_area(path, num_robots, argv[2]);
+
+    // Create robots
+    robots = calloc(num_robots, sizeof(struct robot));
+    char *name;
     for (int i = 0; i < num_robots; i++) {
+        name = calloc(10, sizeof(char));
+        snprintf(name, sizeof(name), "R%d", i + 1); // 근데 이거 이름을 malloc해야 할수도.. 그냥 =로 되어있네
+        setRobot(&robots[i], name, 0, 0, 0, 0); // param 다시. name을 malloc, strcpy 해ㅑㅇ 할수도...
+    }
+    // Create threads
+    int idxs[num_robots];
+    for (int i = 0; i < num_robots; i++) {
+        idxs[i] = i + 1;
+    }
+
+    // initialize the list of blocked threads &
+    // initialize the message box
+    init_blocked_threads();
+    init_message_box();
+
+    tid_t *threads = calloc(num_robots, sizeof(tid_t));
+    for (int i = 0; i < num_robots; i++) {
+        threads[i] = thread_create(robots[i].name, 0, &test_thread, &idxs[i]);
+    }
+    // threads[0] = thread_create("CNT", 0, &test_cnt, NULL);
+    // threads[1] = thread_create("R1", 0, &test_thread, &idxs[1]);
+    // threads[2] = thread_create("R2", 0, &test_thread, &idxs[2]);
+    // threads[3] = thread_create("R3", 0, &test_thread, &idxs[3]);
+
+    // Using main thread as a central control node.
+
+    // 각 로봇의 name 해제 필요.
+    // robots도 해제 필요.
+    // threads도 해제 필요.
+
+    destroy_message_box();
+}
+
+void parse_argument_area(struct robot_path *path, int num_robots, char *argv2) {
+    const char delim = ':';
+    char *token, *rest = argv2;
+
+    for (int i = 0; i < num_robots; i++) {
+        token = strtok_r(rest, &delim, &rest);
         // Robot ID starts from 1
         path[i].robot_id = i + 1;
 
@@ -45,49 +97,5 @@ void parse_argument_area(struct robot_path *path, int num_robots, char *argv3) {
 
         // Dock ID to drop off (last character)
         path[i].dock_id = token[strlen(token) - 1];
-
-        token = strtok(NULL, &delim);
     }
-}
-
-// entry point of simulator
-void run_automated_warehouse(char **argv) {
-    init_automated_warehouse(argv); // do not remove this
-
-    // Parsing arguments
-    int num_robots = atoi(argv[2]);
-    struct robot_path *path = calloc(num_robots, sizeof(struct robot_path));
-    parse_argument_area(path, num_robots, argv[3]);
-
-    PLOG("Successfully parsed arguments");
-    printf("\nnumber of robots: %d\n", num_robots);
-    printf("robot path: ");
-    for (int i = 0; i < num_robots; i++) {
-        printf("%d -> %c\n", path[i].stuff_id, path[i].dock_id);
-    }
-
-
-
-
-    // Create robots
-    robots = calloc(num_robots, sizeof(struct robot));
-    char name[10] = "";
-    for (int i = 0; i < num_robots; i++) {
-        snprintf(name, sizeof(name), "R%d", i + 1); // 근데 이거 이름을 malloc해야 할수도.. 그냥 =로 되어있네
-        setRobot(&robots[i], name, 0, 0, 0, 0); // param 다시. name을 malloc, strcpy 해ㅑㅇ 할수도...
-        memset(name, '\0', sizeof(name));
-    }
-
-    // example of create thread
-    int idxs[4] = { 1, 2, 3, 4 }; // 메인스레드 용도로 0번은 비워두기
-    tid_t *threads = calloc(num_robots, sizeof(tid_t));
-    for (int i = 0; i < num_robots; i++) {
-        threads[i] = thread_create(robots[i].name, 0, &test_thread, &idxs[i + 1]);
-    }
-    threads[0] = thread_create("CNT", 0, &test_cnt, NULL);
-    // threads[1] = thread_create("R1", 0, &test_thread, &idxs[1]);
-    // threads[2] = thread_create("R2", 0, &test_thread, &idxs[2]);
-    // threads[3] = thread_create("R3", 0, &test_thread, &idxs[3]);
-
-    // Using main thread as a central control node.
 }

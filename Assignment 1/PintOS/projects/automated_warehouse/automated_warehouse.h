@@ -11,4 +11,6 @@ struct robot_path {
 
 void run_automated_warehouse(char **argv);
 
+void parse_argument_area(struct robot_path *path, int num_robots, char *argv2);
+
 #endif 
