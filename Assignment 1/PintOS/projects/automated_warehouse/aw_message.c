@@ -1,5 +1,6 @@
-#include <stdlib.h>
 #include <debug.h>
+#include <stdlib.h>
+#include <threads/thread.h>
 
 #include "projects/automated_warehouse/aw_message.h"
 
@@ -10,85 +11,69 @@ struct message_box *boxes_from_central_control_node;
 struct message_box *boxes_from_robots;
 
 // Initialize message box
-// This function should be called before using the message box.
 void init_message_box(int num_robots) {
-    // Initialize bccn
     boxes_from_central_control_node = calloc(num_robots, sizeof(struct message_box));
-
-    // Initialize bcr
     boxes_from_robots = calloc(num_robots, sizeof(struct message_box));
 }
 
 // Send message to message box
-// NOTE: after sending message, a robot should be blocked.
-bool send(
-    struct message_box *restrict boxes, 
-    int robot_id, 
+void send(
+    struct message_box *restrict boxes,
+    int robot_id,
     struct message *restrict msg) {
-    // If dirty bit is 1, do nothing
-    if (boxes[robot_id - 1].dirtyBit == 1) {
-        return false;
+
+    // If dirty bit is 1(= not read), yield
+    while (boxes[robot_id - 1].dirtyBit == 1) {
+        thread_yield();
     }
 
-    // Set dirty bit to 1
+    // Set dirty bit to 1 and copy message
     boxes[robot_id - 1].dirtyBit = 1;
-
-    // Copy message to message box
     boxes[robot_id - 1].msg = *msg;
-
-    return true;
 }
 
 // Receive message from central control node
-bool receive(
-    struct message_box *restrict boxes, 
-    int robot_id, 
+void receive(
+    struct message_box *restrict boxes,
+    int robot_id,
     struct message *restrict msg) {
 
     ASSERT(boxes == boxes_from_central_control_node);
 
-    // If dirty bit is 0, do nothing
-    if (boxes[robot_id - 1].dirtyBit == 0) {
-        return false;
+    // If dirty bit is 0(= already read), yield
+    while (boxes[robot_id - 1].dirtyBit == 0) {
+        thread_yield();
     }
 
-    // Copy message from message box
-    *msg = boxes[robot_id - 1].msg; // maybe shallow copy is ok
-
-    // Set dirty bit to 0
+    // Copy message from message box and set dirty bit to 0
+    *msg = boxes[robot_id - 1].msg;
     boxes[robot_id - 1].dirtyBit = 0;
-
-    return true;
 }
 
 // Receive all message from robots
-bool receive_all(
-    struct message_box *restrict boxes, 
-    int num_robots, 
+void receive_all(
+    struct message_box *restrict boxes,
+    int num_robots,
     struct message *restrict msgs) {
 
     ASSERT(boxes == boxes_from_robots);
 
-    // If dirty bit is 0, do nothing
+    // Wait for all robots to send message
     for (int i = 0; i < num_robots; i++) {
-        if (boxes[i].dirtyBit == 0) 
-            return false;
+        while (boxes[i].dirtyBit == 0) {
+            thread_yield();
+        }
     }
 
     for (int i = 0; i < num_robots; i++) {
-        // Copy message from message box
+        // Copy message from message box and set dirty bit to 0
         msgs[i] = boxes[i].msg;
-
-        // Set dirty bit to 0
         boxes[i].dirtyBit = 0;
     }
-
-    return true;
 }
 
 // Destroy message box
-// This function should be called after using the message box.
-void destroy_message_box() {
+void destroy_message_box(void) {
     free(boxes_from_central_control_node);
     free(boxes_from_robots);
 

@@ -4,7 +4,7 @@
 #include <stdbool.h>
 
 /**
- * Commands for robot
+ * @brief Commands for robot
  */
 enum robot_commands {
     CMD_NONE = 0, // '0': NOT USED
@@ -17,7 +17,8 @@ enum robot_commands {
 };
 
 /**
- * For easy to implement, combine robot and central control node message
+ * @brief Message structure for communication between robots and central control node
+ * @details For easy to implement, combine robot and central control node message
  * If you want to modify message structure, don't split it
  */
 struct message {
@@ -42,7 +43,7 @@ struct message {
 
 /**
  * Simple message box which can receive only one message from sender
-*/
+ */
 struct message_box {
     /** check if the message was written by others */
     int dirtyBit;
@@ -51,16 +52,56 @@ struct message_box {
 };
 
 /** message boxes from central control node to each robot */
-extern struct message_box* boxes_from_central_control_node;
+extern struct message_box *boxes_from_central_control_node;
 /** message boxes from robots to central control node */
-extern struct message_box* boxes_from_robots;
+extern struct message_box *boxes_from_robots;
 
+/**
+ * @brief Initialize message box
+ * @param num_robots number of robots
+ * @note It must be called by the main thread before any other thread is created
+ */
 void init_message_box(int num_robots);
 
-bool send(struct message_box *restrict box, int robot_id, struct message *restrict msg);
-bool receive(struct message_box *restrict box, int robot_id, struct message *restrict msg);
-bool receive_all(struct message_box *restrict box, int num_robots, struct message *restrict msgs);
+/**
+ * @brief Send message to message box
+ * @param box message box to send
+ * @param robot_id id of robot to send
+ * @param msg message to send
+ * @note After sending message, a robot should be blocked.
+ */
+void send(
+    struct message_box *restrict box,
+    int robot_id,
+    struct message *restrict msg);
 
-void destroy_message_box();
+/**
+ * @brief Receive message from central control node
+ * @param box boxes from central control node to each robot
+ * @param robot_id id of robot to receive
+ * @param msg message to receive
+ */
+void receive(
+    struct message_box *restrict box,
+    int robot_id,
+    struct message *restrict msg);
+
+/**
+ * @brief Receive all message from robots
+ * @param box boxes from robots
+ * @param num_robots number of robots
+ * @param msgs messages to receive
+ * @note After receiving all messages, all robots should be unblocked.
+ */
+void receive_all(
+    struct message_box *restrict box,
+    int num_robots,
+    struct message *restrict msgs);
+
+/**
+ * @brief Destroy message box
+ * @note It must be called by the main thread after all threads are finished
+ */
+void destroy_message_box(void);
 
 #endif

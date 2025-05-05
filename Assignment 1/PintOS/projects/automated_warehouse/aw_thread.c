@@ -1,32 +1,17 @@
 #include "projects/automated_warehouse/aw_thread.h"
 
-//
-// You need to read carefully threads/synch.h and threads/synch.c
-//
-// In the code, a fucntion named "sema_down" implements blocking thread and
-// makes list of blocking thread
-//
-// And a function named "sema_up" implements unblocing thread using blocking list
-//
-// You must implement blocking list using "blocking_threads" in this code.
-// Then you can also implement unblocking thread.
-//
-
+/**
+ * @brief A list of blocked threads
+ */
 struct list blocked_threads;
 
-/**
- * A function initializing the list of blocked threads
- * It must be called by the main thread before any other thread is created
- */
-void init_blocked_threads() {
+// A function initializing the list of blocked threads.
+void init_blocked_threads(void) {
     list_init(&blocked_threads);
 }
 
-/**
- * A function unblocking all blocked threads in "blocked_threads"
- * It must be called by robot threads
- */
-void block_thread() {
+// A function unblocking all blocked threads in blocked_threads.
+void block_thread(void) {
     // disable interrupts and save the old level
     enum intr_level old_level = intr_disable();
 
@@ -38,11 +23,8 @@ void block_thread() {
     intr_set_level(old_level);
 }
 
-/**
- * A function unblocking all blocked threads in "blocked_threads"
- * It must be called by central control thread
- */
-void unblock_threads() {
+// A function unblocking all blocked threads in blocked_threads.
+void unblock_threads(void) {
     // disable interrupts and save the old level
     enum intr_level old_level = intr_disable();
 
@@ -52,7 +34,7 @@ void unblock_threads() {
         struct thread *t = list_entry(e, struct thread, elem);
         thread_unblock(t);
     }
-
+    
     // re-enable interrupts
     intr_set_level(old_level);
 }
