@@ -31,7 +31,7 @@ void block_thread() {
     enum intr_level old_level = intr_disable();
 
     // add the current thread to the blocked_threads list
-    list_push_back(&blocked_threads, &thread_current()->allelem); // TODO: allelem or elem...
+    list_push_back(&blocked_threads, &thread_current()->elem);
     thread_block();
 
     // re-enable interrupts
@@ -48,7 +48,8 @@ void unblock_threads() {
 
     // unblock all threads in the blocked_threads list
     while (!list_empty(&blocked_threads)) {
-        struct thread *t = list_entry(list_pop_front(&blocked_threads), struct thread, allelem);
+        struct list_elem *e = list_pop_front(&blocked_threads);
+        struct thread *t = list_entry(e, struct thread, elem);
         thread_unblock(t);
     }
 
