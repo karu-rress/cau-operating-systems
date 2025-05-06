@@ -7,6 +7,7 @@
 #include "threads/synch.h"
 #include "threads/thread.h"
 
+#include "devices/shutdown.h"
 #include "devices/timer.h"
 
 #include "automated_warehouse.h"
@@ -74,25 +75,12 @@ void run_automated_warehouse(char **argv) {
         increase_step();
 
         // If finished, print the map and unblock(=terminate) threads
-        if (done) {
-            // print_map(robots, num_robots);
-            unblock_threads();
+        if (done) 
             break;
-        }
     }
-
-    /*
-    // Destructing
-    thread_yield();
-    for (int i = 0; i < num_robots; i++) {
-        free((void *)robots[i].name);
-    }
-    free(robots);
-    free(path);
-    destroy_message_box();
-    */
 
     printf("Simulation finished.\n");
+    shutdown_power_off();
 }
 
 // Parse the command line arguments
