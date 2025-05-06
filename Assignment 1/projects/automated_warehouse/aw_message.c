@@ -58,7 +58,6 @@ void receive_all(
     struct message *restrict msgs) {
 
     ASSERT(boxes == boxes_from_robots);
-
     // Wait for all robots to send message
     for (int i = 0; i < num_robots; i++) {
         while (boxes[i].dirtyBit == 0) {

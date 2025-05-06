@@ -7,15 +7,9 @@
 
 /**
  * @brief A list of blocked threads
+ * @note Initialized with init_automated_warehouse().
  */
 extern struct list blocked_threads;
-
-/**
- * @brief A function initializing the list of blocked threads.
- * @note It must be called by the main thread
- * before any other thread is created
- */
-void init_blocked_threads(void);
 
 /**
  * @brief A function unblocking all blocked threads in ```blocked_threads```.

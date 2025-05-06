@@ -37,7 +37,7 @@
 </table>
 
 ## Project 1
-- TO_BE_ADDED
+- Automated warehouse implementation
 
 ## Project 2
 - TO_BE_ADDED

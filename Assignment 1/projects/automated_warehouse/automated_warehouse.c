@@ -34,7 +34,6 @@ void run_automated_warehouse(char **argv) {
     int num_robots = atoi(argv[1]);
     struct robot_path *path = calloc(num_robots, sizeof(struct robot_path));
     parse_argument_area(path, num_robots, argv[2]);
-
     // Create robots
     robots = calloc(num_robots, sizeof(struct robot));
     for (int i = 0; i < num_robots; i++) {
@@ -45,7 +44,6 @@ void run_automated_warehouse(char **argv) {
         setRobot(&robots[i], name, ROW_W, COL_W, path[i].stuff_id, 0);
     }
 
-    init_blocked_threads();
     init_message_box(num_robots);
     tid_t *threads = calloc(num_robots, sizeof(tid_t));
     for (int i = 0; i < num_robots; i++) {
@@ -102,7 +100,7 @@ void parse_argument_area(struct robot_path *path, int num_robots, char *argv2) {
 void run_robot(void *robot) {
     struct robot *r = (struct robot *)robot;
     struct message msg;
-    int id = r->name[strlen(r->name) - 1] - '0';
+    int id = atoi(r->name + 1);
 
     while (1) {
         send(boxes_from_robots, id,

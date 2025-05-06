@@ -2,13 +2,9 @@
 
 /**
  * @brief A list of blocked threads
+ * @note Initialized with init_automated_warehouse().
  */
 struct list blocked_threads;
-
-// A function initializing the list of blocked threads.
-void init_blocked_threads(void) {
-    list_init(&blocked_threads);
-}
 
 // A function unblocking all blocked threads in blocked_threads.
 void block_thread(void) {
