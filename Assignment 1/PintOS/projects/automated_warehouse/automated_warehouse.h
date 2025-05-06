@@ -83,4 +83,11 @@ bool all_done(struct robot *robots, struct robot_path *paths, int num_robots);
  */
 bool get_position_by_symbol(char symbol, int *row, int *col);
 
+/**
+ * @brief Check if a cell can be shared by multiple robots
+ * @param symbol symbol to check
+ * @return true if the cell can be shared, false otherwise
+ */
+bool is_shared(char symbol);
+
 #endif

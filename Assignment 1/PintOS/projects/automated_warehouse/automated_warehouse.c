@@ -24,7 +24,7 @@ struct pos {
 
 // Check whether the area is occupied
 // - static: only visible in this file
-static bool occupied[MAP_HEIGHT][MAP_WIDTH] = { false };
+static int occupied[MAP_HEIGHT][MAP_WIDTH] = { 0 };
 
 // entry point of simulator
 void run_automated_warehouse(char **argv) {
@@ -75,7 +75,7 @@ void run_automated_warehouse(char **argv) {
         increase_step();
 
         // If finished, print the map and unblock(=terminate) threads
-        if (done) 
+        if (done)
             break;
     }
 
@@ -173,10 +173,9 @@ enum robot_commands bfs_next_move(int sr, int sc, int tr, int tc, int stuff_id) 
                 continue;
             if (visited[nr][nc])
                 continue;
-            if (occupied[nr][nc] && !(nr == tr && nc == tc)) // Occupied
-                continue;
-
             char cell = map_draw_default[nr][nc];
+            if (occupied[nr][nc] && !is_shared(cell) && !(nr == tr && nc == tc)) // Occupied
+                continue;
             if (cell == 'X') // Wall
                 continue;
             if (cell >= '1' && cell <= '7' && cell != stuff_id + '0') // Stuff
@@ -220,7 +219,12 @@ bool decide_next_step(struct robot *restrict robots,
             messages[i].cmd = CMD_EXIT;
         return true;
     }
-    memset(occupied, false, sizeof(occupied));
+    memset(occupied, 0, sizeof occupied);
+    for (int i = 0; i < num_robots; i++) {
+        occupied[robots[i].row][robots[i].col] = i + 1;
+    }
+
+    struct pos next_pos[num_robots];
 
     // Decide next step for each robot
     for (int i = 0; i < num_robots; i++) {
@@ -243,27 +247,66 @@ bool decide_next_step(struct robot *restrict robots,
         }
 
         // If arrived at drop-off position, wait
-        else if (r->current_payload == r->required_payload && r->row == tr && r->col == tc) {
+        else if (r->current_payload == r->required_payload
+            && r->row == tr && r->col == tc) {
             messages[i].cmd = CMD_WAIT;
+            next_pos[i] = (struct pos) { r->row, r->col };
             continue;
         }
         messages[i].cmd = bfs_next_move(r->row, r->col, tr, tc, p->stuff_id);
+
         // modify occupied
+        int nr = r->row, nc = r->col;
         switch (messages[i].cmd) {
         case CMD_MOVE_UP:
-            occupied[r->row - 1][r->col] = true;
+            // occupied[r->row - 1][r->col] = true;
+            nr--;
             break;
         case CMD_MOVE_DOWN:
-            occupied[r->row + 1][r->col] = true;
+            // occupied[r->row + 1][r->col] = true;
+            nr++;
             break;
         case CMD_MOVE_LEFT:
-            occupied[r->row][r->col - 1] = true;
+            // occupied[r->row][r->col - 1] = true;
+            nc--;
             break;
         case CMD_MOVE_RIGHT:
-            occupied[r->row][r->col + 1] = true;
+            // occupied[r->row][r->col + 1] = true;
+            nc++;
             break;
         default:
             break;
+        }
+        next_pos[i] = (struct pos) { nr, nc };
+
+        int occupier = occupied[nr][nc];
+        if (occupier != 0 && occupier < i + 1 && !is_shared(map_draw_default[nr][nc])) {
+            messages[i].cmd = bfs_next_move(r->row, r->col, ROW_W, ROW_C, p->stuff_id);
+
+            nr = r->row;
+            nc = r->col;
+            switch (messages[i].cmd) {
+            case CMD_MOVE_UP:
+                nr--;
+                break;
+            case CMD_MOVE_DOWN:
+                nr++;
+                break;
+            case CMD_MOVE_LEFT:
+                nc--;
+                break;
+            case CMD_MOVE_RIGHT:
+                nc++;
+                break;
+            default:
+                break;
+            }
+            next_pos[i] = (struct pos) { nr, nc };
+        }
+
+        // if (messages[i].cmd != CMD_WAIT) {
+        if (!is_shared(map_draw_default[nr][nc])) {
+            occupied[nr][nc] = i + 1; // Mark the next position as occupied
         }
     }
     return false;
@@ -300,4 +343,9 @@ bool get_position_by_symbol(char symbol, int *row, int *col) {
         }
     }
     return false;
+}
+
+// Check if a cell can be shared by multiple robots
+bool is_shared(char symbol) {
+    return symbol == 'A' || symbol == 'B' || symbol == 'C' || symbol == 'W';
 }
