@@ -259,19 +259,15 @@ bool decide_next_step(struct robot *restrict robots,
         int nr = r->row, nc = r->col;
         switch (messages[i].cmd) {
         case CMD_MOVE_UP:
-            // occupied[r->row - 1][r->col] = true;
             nr--;
             break;
         case CMD_MOVE_DOWN:
-            // occupied[r->row + 1][r->col] = true;
             nr++;
             break;
         case CMD_MOVE_LEFT:
-            // occupied[r->row][r->col - 1] = true;
             nc--;
             break;
         case CMD_MOVE_RIGHT:
-            // occupied[r->row][r->col + 1] = true;
             nc++;
             break;
         default:
@@ -304,8 +300,7 @@ bool decide_next_step(struct robot *restrict robots,
             next_pos[i] = (struct pos) { nr, nc };
         }
 
-        // if (messages[i].cmd != CMD_WAIT) {
-        if (!is_shared(map_draw_default[nr][nc])) {
+        if (messages[i].cmd != CMD_WAIT && !is_shared(map_draw_default[nr][nc])) {
             occupied[nr][nc] = i + 1; // Mark the next position as occupied
         }
     }
