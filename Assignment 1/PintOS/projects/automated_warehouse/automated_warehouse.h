@@ -13,6 +13,7 @@ struct robot_path {
     int robot_id; // Robot ID starts from 1
     int stuff_id; // Stuff ID to pick up
     char dock_id; // Dock ID to drop off
+    bool is_return; // Is returning to W
 };
 
 /**
@@ -40,18 +41,6 @@ void parse_argument_area(
 void run_robot(void *robot) NO_RETURN;
 
 /**
- * @brief Calculates the next move command for the robot using BFS.
- * @param sr starting row
- * @param sc starting column
- * @param tr target row
- * @param tc target column
- * @param stuff_id stuff ID (required payload)
- * @returns the next move command for the robot
- * @note if the robot is already at the target position, it returns CMD_WAIT.
- */
-enum robot_commands bfs_next_move(int sr, int sc, int tr, int tc, int stuff_id);
-
-/**
  * @brief A function to decide the next step for each robot
  * @param robots array of robots
  * @param paths array of robot paths
@@ -64,6 +53,18 @@ bool decide_next_step(
     struct robot_path *restrict paths,
     int num_robots,
     struct message *restrict messages);
+
+/**
+ * @brief Calculates the next move command for the robot using BFS.
+ * @param sr starting row
+ * @param sc starting column
+ * @param tr target row
+ * @param tc target column
+ * @param stuff_id stuff ID (required payload)
+ * @returns the next move command for the robot
+ * @note if the robot is already at the target position, it returns CMD_WAIT.
+ */
+enum robot_commands bfs_next_move(int sr, int sc, int tr, int tc, int stuff_id);
 
 /**
  * @brief A function to check if all robots are done

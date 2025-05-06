@@ -1,5 +1,6 @@
 #include <debug.h>
 #include <stdlib.h>
+#include <threads/malloc.h>
 #include <threads/thread.h>
 
 #include "projects/automated_warehouse/aw_message.h"

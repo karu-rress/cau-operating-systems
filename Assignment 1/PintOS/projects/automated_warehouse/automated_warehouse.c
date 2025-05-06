@@ -56,7 +56,7 @@ void run_automated_warehouse(char **argv) {
     struct message *messages = calloc(num_robots, sizeof(struct message));
     while (1) {
         // Uncomment this line to sleep for a while
-        // SLEEP();
+        // timer_sleep(100);
 
         // Receive all messages from robots and unblock them
         receive_all(boxes_from_robots, num_robots, messages);
@@ -94,6 +94,7 @@ void parse_argument_area(struct robot_path *path, int num_robots, char *argv2) {
         path[i].robot_id = i + 1; // ID starts from 1
         path[i].stuff_id = atoi(token); // Stuff ID to pick up
         path[i].dock_id = token[strlen(token) - 1]; // Dock ID to drop off
+        path[i].is_return = false;
     }
 }
 
@@ -143,6 +144,133 @@ void run_robot(void *robot) {
     }
 }
 
+// Decide the next step for each robot
+bool decide_next_step(struct robot *restrict robots,
+    struct robot_path *restrict paths,
+    int num_robots,
+    struct message *restrict messages) {
+    int dock_cols[3] = { COL_A, COL_B, COL_C };
+    int dock_rows[3] = { ROW_A, ROW_B, ROW_C };
+
+    // Exit if all robots are done
+    if (all_done(robots, paths, num_robots)) {
+        for (int i = 0; i < num_robots; i++)
+            messages[i].cmd = CMD_EXIT;
+        return true;
+    }
+    memset(occupied, 0, sizeof occupied);
+    for (int i = 0; i < num_robots; i++) {
+        occupied[robots[i].row][robots[i].col] = i + 1;
+    }
+
+    // Decide next step for each robot
+    for (int i = 0; i < num_robots; i++) {
+        struct robot *r = &robots[i];
+        struct robot_path *p = &paths[i];
+        int tr, tc; // target row, target column
+        int nr = r->row, nc = r->col;
+
+        if (p->is_return) {
+            messages[i].cmd = bfs_next_move(r->row, r->col, ROW_W, ROW_C, p->stuff_id);
+            nr = r->row;
+            nc = r->col;
+            switch (messages[i].cmd) {
+            case CMD_MOVE_UP:
+                nr--;
+                break;
+            case CMD_MOVE_DOWN:
+                nr++;
+                break;
+            case CMD_MOVE_LEFT:
+                nc--;
+                break;
+            case CMD_MOVE_RIGHT:
+                nc++;
+                break;
+            default:
+                break;
+            }
+
+            if (messages[i].cmd != CMD_WAIT && !is_shared(map_draw_default[nr][nc]))
+                occupied[nr][nc] = i + 1;
+
+            if (r->row == ROW_W && r->col == COL_W)
+                p->is_return = false;
+
+            continue;
+        }
+        // Before pickup: go to pickup position
+        if (r->current_payload == 0) {
+            get_position_by_symbol(p->stuff_id + '0', &tr, &tc);
+        }
+        // After pickup: go to drop-off position
+        if (r->current_payload != 0
+            || (r->current_payload == 0
+                && r->row == tr
+                && r->col == tc)) {
+            int idx = p->dock_id - 'A';
+            tr = dock_rows[idx];
+            tc = dock_cols[idx];
+        }
+
+        // If arrived at drop-off position, wait
+        else if (r->current_payload == r->required_payload
+            && r->row == tr && r->col == tc) {
+            messages[i].cmd = CMD_WAIT;
+            continue;
+        }
+        messages[i].cmd = bfs_next_move(r->row, r->col, tr, tc, p->stuff_id);
+
+        // modify occupied
+        switch (messages[i].cmd) {
+        case CMD_MOVE_UP:
+            nr--;
+            break;
+        case CMD_MOVE_DOWN:
+            nr++;
+            break;
+        case CMD_MOVE_LEFT:
+            nc--;
+            break;
+        case CMD_MOVE_RIGHT:
+            nc++;
+            break;
+        default:
+            break;
+        }
+
+        // Check if the next position is occupied by another robot
+        int occupier = occupied[nr][nc];
+        if (occupier != 0 && occupier < i + 1 && !is_shared(map_draw_default[nr][nc])) {
+            p->is_return = true;
+            messages[i].cmd = bfs_next_move(r->row, r->col, ROW_W, ROW_C, p->stuff_id);
+            nr = r->row;
+            nc = r->col;
+            switch (messages[i].cmd) {
+            case CMD_MOVE_UP:
+                nr--;
+                break;
+            case CMD_MOVE_DOWN:
+                nr++;
+                break;
+            case CMD_MOVE_LEFT:
+                nc--;
+                break;
+            case CMD_MOVE_RIGHT:
+                nc++;
+                break;
+            default:
+                break;
+            }
+        }
+
+        if (messages[i].cmd != CMD_WAIT && !is_shared(map_draw_default[nr][nc])) {
+            occupied[nr][nc] = i + 1; // Mark the next position as occupied
+        }
+    }
+    return false;
+}
+
 // Returns the next move command for the robot using BFS.
 enum robot_commands bfs_next_move(int sr, int sc, int tr, int tc, int stuff_id) {
     if (sr == tr && sc == tc) // If already at the target
@@ -161,7 +289,6 @@ enum robot_commands bfs_next_move(int sr, int sc, int tr, int tc, int stuff_id) 
 
     queue[qr++] = (struct pos) { sr, sc };
     visited[sr][sc] = true;
-
     while (qf < qr) {
         struct pos cur = queue[qf++];
         if (cur.r == tr && cur.c == tc)
@@ -203,108 +330,6 @@ enum robot_commands bfs_next_move(int sr, int sc, int tr, int tc, int stuff_id) 
             return cmd[d];
     }
     return CMD_WAIT;
-}
-
-// Decide the next step for each robot
-bool decide_next_step(struct robot *restrict robots,
-    struct robot_path *restrict paths,
-    int num_robots,
-    struct message *restrict messages) {
-    int dock_cols[3] = { COL_A, COL_B, COL_C };
-    int dock_rows[3] = { ROW_A, ROW_B, ROW_C };
-
-    // Exit if all robots are done
-    if (all_done(robots, paths, num_robots)) {
-        for (int i = 0; i < num_robots; i++)
-            messages[i].cmd = CMD_EXIT;
-        return true;
-    }
-    memset(occupied, 0, sizeof occupied);
-    for (int i = 0; i < num_robots; i++) {
-        occupied[robots[i].row][robots[i].col] = i + 1;
-    }
-
-    struct pos next_pos[num_robots];
-
-    // Decide next step for each robot
-    for (int i = 0; i < num_robots; i++) {
-        struct robot *r = &robots[i];
-        struct robot_path *p = &paths[i];
-        int tr, tc; // target row, target column
-
-        // Before pickup: go to pickup position
-        if (r->current_payload == 0) {
-            get_position_by_symbol(p->stuff_id + '0', &tr, &tc);
-        }
-        // After pickup: go to drop-off position
-        if (r->current_payload != 0
-            || r->current_payload == 0
-                && r->row == tr
-                && r->col == tc) {
-            int idx = p->dock_id - 'A';
-            tr = dock_rows[idx];
-            tc = dock_cols[idx];
-        }
-
-        // If arrived at drop-off position, wait
-        else if (r->current_payload == r->required_payload
-            && r->row == tr && r->col == tc) {
-            messages[i].cmd = CMD_WAIT;
-            next_pos[i] = (struct pos) { r->row, r->col };
-            continue;
-        }
-        messages[i].cmd = bfs_next_move(r->row, r->col, tr, tc, p->stuff_id);
-
-        // modify occupied
-        int nr = r->row, nc = r->col;
-        switch (messages[i].cmd) {
-        case CMD_MOVE_UP:
-            nr--;
-            break;
-        case CMD_MOVE_DOWN:
-            nr++;
-            break;
-        case CMD_MOVE_LEFT:
-            nc--;
-            break;
-        case CMD_MOVE_RIGHT:
-            nc++;
-            break;
-        default:
-            break;
-        }
-        next_pos[i] = (struct pos) { nr, nc };
-
-        int occupier = occupied[nr][nc];
-        if (occupier != 0 && occupier < i + 1 && !is_shared(map_draw_default[nr][nc])) {
-            messages[i].cmd = bfs_next_move(r->row, r->col, ROW_W, ROW_C, p->stuff_id);
-
-            nr = r->row;
-            nc = r->col;
-            switch (messages[i].cmd) {
-            case CMD_MOVE_UP:
-                nr--;
-                break;
-            case CMD_MOVE_DOWN:
-                nr++;
-                break;
-            case CMD_MOVE_LEFT:
-                nc--;
-                break;
-            case CMD_MOVE_RIGHT:
-                nc++;
-                break;
-            default:
-                break;
-            }
-            next_pos[i] = (struct pos) { nr, nc };
-        }
-
-        if (messages[i].cmd != CMD_WAIT && !is_shared(map_draw_default[nr][nc])) {
-            occupied[nr][nc] = i + 1; // Mark the next position as occupied
-        }
-    }
-    return false;
 }
 
 // Check if all robots are done
