@@ -83,11 +83,11 @@ void run_automated_warehouse(char **argv) {
 
 // Parse the command line arguments
 void parse_argument_area(struct robot_path *path, int num_robots, char *argv2) {
-    const char delim = ':';
+    const char *delim = ":";
     char *token, *rest = argv2;
 
     for (int i = 0; i < num_robots; i++) {
-        token = strtok_r(rest, &delim, &rest);
+        token = strtok_r(rest, delim, &rest);
 
         path[i].robot_id = i + 1; // ID starts from 1
         path[i].stuff_id = atoi(token); // Stuff ID to pick up
