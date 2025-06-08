@@ -9,8 +9,6 @@
 #include <stdbool.h>
 #include <debug.h>
 
-bool thread_priority_less(const struct list_elem *a, const struct list_elem *b, void *aux UNUSED);
-
 /* A counting, priority semaphore. */
 struct semaphore {
     unsigned value; /* Current value. */
