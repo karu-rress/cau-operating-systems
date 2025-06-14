@@ -5,10 +5,10 @@
 #include <stdio.h>
 #include <string.h>
 
-static bool thread_priority_less(const struct list_elem *a, const struct list_elem *b, void *aux UNUSED) {
+static bool thread_priority_more(const struct list_elem *a, const struct list_elem *b, void *aux UNUSED) {
     const struct thread *thread_a = list_entry(a, struct thread, elem);
     const struct thread *thread_b = list_entry(b, struct thread, elem);
-    return thread_a->priority < thread_b->priority;
+    return thread_a->priority > thread_b->priority;
 }
 
 void psema_init(struct priority_semaphore *sema, unsigned value) {
@@ -28,7 +28,7 @@ void psema_down(struct priority_semaphore *sema) {
     while (sema->value == 0) {
         // Insert the current thread into the waiters list in priority order
         list_insert_ordered(&sema->waiters, &thread_current()->elem,
-            thread_priority_less, NULL);
+            thread_priority_more, NULL);
         // Original code:
         // list_push_back(&sema->waiters, &thread_current()->elem);
         thread_block();
@@ -117,7 +117,7 @@ struct priority_semaphore_elem {
     struct priority_semaphore semaphore; /* This semaphore. */
 };
 
-static bool psema_elem_priority_less(const struct list_elem *a,
+static bool psema_elem_priority_more(const struct list_elem *a,
     const struct list_elem *b, void *aux UNUSED) {
     struct priority_semaphore_elem *sa = list_entry(a, struct priority_semaphore_elem, elem);
     struct priority_semaphore_elem *sb = list_entry(b, struct priority_semaphore_elem, elem);
@@ -127,7 +127,7 @@ static bool psema_elem_priority_less(const struct list_elem *a,
     struct thread *tb = list_entry(list_front(&sb->semaphore.waiters),
         struct thread, elem);
 
-    return ta->priority < tb->priority;
+    return ta->priority > tb->priority;
 }
 
 void pcond_init(struct priority_condition *cond) {
@@ -159,7 +159,7 @@ void pcond_signal(struct priority_condition *cond, struct priority_lock *lock UN
 
     if (!list_empty(&cond->waiters)) {
         // Sort the waiters by priority before signaling
-        list_sort(&cond->waiters, psema_elem_priority_less, NULL);
+        list_sort(&cond->waiters, psema_elem_priority_more, NULL);
 
         psema_up(&list_entry(list_pop_front(&cond->waiters),
             struct priority_semaphore_elem, elem)

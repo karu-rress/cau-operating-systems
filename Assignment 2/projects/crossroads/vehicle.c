@@ -4,6 +4,7 @@
 
 #include "lib/string.h"
 #include "projects/crossroads/ats.h"
+#include "projects/crossroads/blinker.h"
 #include "projects/crossroads/map.h"
 #include "projects/crossroads/psynch.h"
 #include "projects/crossroads/vehicle.h"
@@ -17,7 +18,6 @@ struct priority_condition step_cond;
 int total_vehicles; // number of total vehicles
 int ready_for_step; // number of vehicles ready for the next step
 int in_simulation; // number of vehicles not finished yet
-
 
 /* path. A:0 B:1 C:2 D:3 */
 const struct position vehicle_path[4][4][12] = {
@@ -263,8 +263,56 @@ static int is_position_outside(struct position pos) {
     return (pos.row == -1 || pos.col == -1);
 }
 
+static bool is_in_crossroads(struct position pos) {
+    return (pos.row >= 2 && pos.row <= 4
+        && pos.col >= 2 && pos.col <= 4);
+}
+
+static bool is_arriving_destination(struct vehicle_info *vi) {
+    int dest = vi->dest - 'A';
+
+    switch (vi->dest) {
+    case 'A':
+        for (int i = 8; i <= 10; i++) {
+            if (vehicle_path[0][dest][i].row == vi->position.row && vehicle_path[0][dest][i].col == vi->position.col) {
+                return true;
+            }
+        }
+        return false;
+    case 'B':
+        for (int i = 2; i <= 4; i++) {
+            if (vehicle_path[0][dest][i].row == vi->position.row && vehicle_path[0][dest][i].col == vi->position.col) {
+                return true;
+            }
+        }
+        return false;
+    case 'C':
+        for (int i = 4; i <= 6; i++) {
+            if (vehicle_path[0][dest][i].row == vi->position.row && vehicle_path[0][dest][i].col == vi->position.col) {
+                return true;
+            }
+        }
+        return false;
+    case 'D':
+        for (int i = 6; i <= 8; i++) {
+            if (vehicle_path[0][dest][i].row == vi->position.row && vehicle_path[0][dest][i].col == vi->position.col) {
+                return true;
+            }
+        }
+        return false;
+    default:
+        return false;
+    }
+}
+
 /* return 0:termination, 1:success, -1:fail */
 static int try_move(int start, int dest, int step, struct vehicle_info *vi) {
+    if (is_ambulance_mode_active() && !is_in_crossroads(vi->position)) {
+        if (!is_arriving_destination(vi)) {
+            return -1; // should wait
+        }
+    }
+
     struct position pos_cur, pos_next;
 
     pos_next = vehicle_path[start][dest][step];
@@ -282,23 +330,51 @@ static int try_move(int start, int dest, int step, struct vehicle_info *vi) {
     }
 
     /* TRY lock next position */
-    if (lock_try_acquire(&vi->map_locks[pos_next.row][pos_next.col])) {
-        if (vi->state == VEHICLE_STATUS_READY) {
-            /* start this vehicle */
-            vi->state = VEHICLE_STATUS_RUNNING;
-        }
-        else {
-            /* release current position */
-            lock_release(&vi->map_locks[pos_cur.row][pos_cur.col]);
-        }
-        /* update position */
-        vi->position = pos_next;
+    for (int i = 0; i < in_simulation + 1; i++) {
+        if (lock_try_acquire(&vi->map_locks[pos_next.row][pos_next.col])) {
+            if (vi->state == VEHICLE_STATUS_READY) {
+                /* start this vehicle */
+                vi->state = VEHICLE_STATUS_RUNNING;
+            }
+            else {
+                /* release current position */
+                lock_release(&vi->map_locks[pos_cur.row][pos_cur.col]);
+            }
+            /* update position */
+            vi->position = pos_next;
 
-        return 1;
+            return 1;
+        }
+        thread_yield(); // Yield to allow other threads to run
     }
-    else { // lock failed
-        return -1; // should wait
+    return -1;
+}
+
+static int try_move_ambulance(int start, int dest, int step, struct vehicle_info *vi) {
+    struct position pos_next = vehicle_path[start][dest][step];
+
+    if (is_position_outside(pos_next)) {
+        lock_release(&vi->map_locks[vi->position.row][vi->position.col]);
+        vi->position.row = vi->position.col = -1;
+        return 0;
     }
+
+    // Max retry: total_vehicles
+    for (int i = 0; i < total_vehicles; i++) {
+        if (lock_try_acquire(&vi->map_locks[pos_next.row][pos_next.col])) {
+            if (vi->state == VEHICLE_STATUS_RUNNING) {
+                lock_release(&vi->map_locks[vi->position.row][vi->position.col]);
+            }
+            else {
+                vi->state = VEHICLE_STATUS_RUNNING;
+            }
+            vi->position = pos_next;
+            return 1;
+        }
+        thread_yield(); // Yield to allow other threads to run
+    }
+
+    return -1;
 }
 
 void init_on_mainthread(int thread_cnt) {
@@ -312,63 +388,84 @@ void init_on_mainthread(int thread_cnt) {
 
 void vehicle_loop(void *_vi) {
     struct vehicle_info *vi = (struct vehicle_info *)_vi;
-    int res;
     int start = vi->start - 'A';
     int dest = vi->dest - 'A';
     int step = 0;
-    int path_step = 0;
-
-    bool has_crossroad_locks = false;
-    bool is_finished = false;
-
+    bool declared_emergency = false;
 
     if (vi->type == VEHICL_TYPE_AMBULANCE) {
-        // Priority: inverse of golden time
         int pri = PRI_MAX - (vi->golden_time / 2);
         pri = pri <= PRI_DEFAULT ? PRI_DEFAULT + 1 : pri;
         thread_set_priority(pri);
     }
     else {
-        // Priority: alphabetical order
         thread_set_priority(PRI_DEFAULT - (vi->id - 'A'));
     }
+
+    // Sort the vehicles by thier priority
+    plock_acquire(&step_lock);
+    ready_for_step++;
+    if (ready_for_step == in_simulation) {
+        ready_for_step = 0;
+        pcond_broadcast(&step_cond, &step_lock);
+    }
+    else {
+        pcond_wait(&step_cond, &step_lock);
+    }
+    plock_release(&step_lock);
 
     vi->position.row = vi->position.col = -1;
     vi->state = VEHICLE_STATUS_READY;
 
-    step = 0;
-    while (1) {
-        res = -1;
-        bool should_move = (vi->type != VEHICL_TYPE_AMBULANCE) || (vi->type == VEHICL_TYPE_AMBULANCE && vi->arrival <= crossroads_step);
+    while (true) {
+        bool should_start_moving = (vi->type != VEHICL_TYPE_AMBULANCE)
+            || (vi->type == VEHICL_TYPE_AMBULANCE && crossroads_step >= vi->arrival);
+        int move_result = -1;
 
-        if (should_move) {
-            /* vehicle main code */
-            res = try_move(start, dest, step, vi);
-            if (res == 1) // continue
+        if (should_start_moving) {
+            if (vi->type == VEHICL_TYPE_AMBULANCE && !declared_emergency
+                && !is_arriving_destination(vi)) {
+                plock_acquire(&ambulance_mode_lock);
+                ambulance_count++;
+                plock_release(&ambulance_mode_lock);
+                declared_emergency = true;
+            }
+
+            if (vi->type == VEHICL_TYPE_AMBULANCE) {
+                move_result = try_move_ambulance(start, dest, step, vi);
+            }
+            else {
+                move_result = try_move(start, dest, step, vi);
+            }
+
+            if (move_result == 1) { // move success
                 step++;
 
-            if (res == 0) // termination
+                if (vi->type == VEHICL_TYPE_AMBULANCE && is_arriving_destination(vi)) {
+                    lock_acquire(&ambulance_mode_lock);
+                    ambulance_count--;
+                    lock_release(&ambulance_mode_lock);
+                }
+            }
+            else if (move_result == 0) {
                 break;
-        }
-
-        if (res == -1) {
-            // wait for the next step
+            }
         }
 
         plock_acquire(&step_lock);
         ready_for_step++;
         if (ready_for_step == in_simulation) {
             ready_for_step = 0;
-            crossroads_step++; // increase unit step
+            crossroads_step++;
             unitstep_changed();
             pcond_broadcast(&step_cond, &step_lock);
         }
-        else
+        else {
             pcond_wait(&step_cond, &step_lock);
+        }
         plock_release(&step_lock);
-    }
+    } // end of while
 
-    // Simulation finished for this vehicle
     plock_acquire(&step_lock);
     in_simulation--;
     if (in_simulation > 0 && ready_for_step == in_simulation) {
