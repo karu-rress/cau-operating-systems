@@ -39,5 +39,21 @@
 ## Project 1
 - Automated warehouse implementation
 
+Please refer to `projects/automated_warehouse` directory.
+
 ## Project 2
 - Crossroads implementation
+
+Please refer to `projects/crossroads` directory.
+
+## How to compile
+
+In [threads](/threads/) directory, run:
+```bash
+make && cd build && chmod +x ../../utils/pintos
+```
+
+then run above projects.
+
+1. `../../utils/pintos automated_warehouse 5 1A:2B:3C:4B:5C` to run automated warehouse
+2. `../../utils/pintos crossroads aAB:bCC:cAA:dAD2.7` to run crossroads
