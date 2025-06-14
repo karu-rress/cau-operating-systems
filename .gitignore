@@ -1,16 +1,14 @@
 # NOTICES
-Assignment 1/NOTES
-Assignment 2/NOTES
+NOTES/
 
 # Zip archives
 *.zip
 
 # Build directories
-Assignment 1/PintOS/threads/build
+threads/build
 
 # Visual Studio Code settings
 .vscode/
 
 # Report files
-*.hwp
-*.pdf
+REPORTS/
