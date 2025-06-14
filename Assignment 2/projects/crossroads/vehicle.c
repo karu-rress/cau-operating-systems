@@ -419,7 +419,7 @@ void vehicle_loop(void *_vi) {
 
     while (true) {
         bool should_start_moving = (vi->type != VEHICL_TYPE_AMBULANCE)
-            || (vi->type == VEHICL_TYPE_AMBULANCE && crossroads_step >= vi->arrival);
+            || (vi->type == VEHICL_TYPE_AMBULANCE && crossroads_step >= vi->arrival - 1);
         int move_result = -1;
 
         if (should_start_moving) {
