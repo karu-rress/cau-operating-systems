@@ -40,4 +40,4 @@
 - Automated warehouse implementation
 
 ## Project 2
-- TO_BE_ADDED
+- Crossroads implementation
