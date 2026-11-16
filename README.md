@@ -48,6 +48,10 @@ Please refer to `projects/crossroads` directory.
 
 ## How to compile
 
+Ubuntu is recommended
+- need to install build-essential, gcc, qemu-system-i386, binutils, perl
+
+
 In [threads](/threads/) directory, run:
 ```bash
 make && cd build && chmod +x ../../utils/pintos
