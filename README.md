@@ -1,63 +1,67 @@
 # [CAU] Operating Systems
 
-<table>
-  <tr>
-    <th colspan="4">&lt;운영체제> 과목 정보</th>
-  </tr>
-  <tr>
-    <td><b>개설대학</b></td><td>소프트웨어대학</td>
-    <td><b>개설학과</b></td><td>소프트웨어학부</td>
-  </tr>
-  <tr>
-    <td><b>대상학년</b></td><td>3학년</td>
-    <td><b>이수구분</b></td><td>전공필수</td>
-  </tr>
-  <tr>
-    <td><b>과목유형</b></td><td>이론강의</td>
-    <td><b>영어강의</b></td><td>-</td>
-  </tr>
-  <tr>
-    <td><b>이수학점</b></td><td>3학점</td>
-    <td><b>강의시간</b></td><td>3시간</td>
-  </tr>
-  <tr>
-    <th colspan="4">공학교육인증 교과목 정보</th>
-  </tr>
-  <tr>
-    <td><b>공학인증</b></td><td>공학필수</td>
-    <td><b>설계학점</b></td><td>-</td>
-  </tr>
-  <tr>
-    <th colspan="4">이수 내역</th>
-  </tr>
-  <tr>
-    <td><b>이수학기</b></td><td>3-1</td>
-    <td><b>취득평점</b></td><td>A+(4.5)</td>
-  </tr>
-</table>
-
-## Project 1
-- Automated warehouse implementation
-
-Please refer to `projects/automated_warehouse` directory.
-
-## Project 2
-- Crossroads implementation
-
-Please refer to `projects/crossroads` directory.
-
-## How to compile
-
-Ubuntu is recommended
-- need to install build-essential, gcc, qemu-system-i386, binutils, perl
+This repository contains assignments for the **[15841] Operating Systems** course at Chung-Ang University in Spring 2025. The assignments cover automated warehouse simulation and crossroads problem implementation.
 
 
-In [threads](/threads/) directory, run:
-```bash
-make && cd build && chmod +x ../../utils/pintos
+## Course Information
+
+| Field | Details |
+|---|---|
+| **Course Title** | **Operating Systems**<br>운영체제 |
+| **Institution** | Chung-Ang University |
+| **Department** | School of Computer Science and Engineering |
+| **Semester** | Spring 2025 |
+| **Grade** | A+ |
+
+## Projects
+
+| Project | Topic | Description |
+|---|---|---|
+| [Project 1](projects/automated_warehouse/) | Automated Warehouse | Implement a simulation of an automated warehouse system. |
+| [Project 2](projects/crossroads/) | Crossroads | Implement a simulation of a crossroads problem. |
+
+Each assignment directory contains its own source code and README with project-specific details and instructions.
+
+## Requirements
+
+There are two options for running the projects:
+
+- Ubuntu (18.04 is used, but 24.04 is compatible)
+- build-assential (including gcc, make, etc.)
+- qemu-system-x86 (qemu-system-i386 for Ubuntu 18.04)
+
+## Getting Started
+
+1. Clone this repository.
+2. Navigate to [threads](/threads/) directory.
+3. Run commands below to compile the Pintos projects:
+  ```bash
+  $ make
+  $ cd build
+  $ chmod +x ../../utils/pintos
+  ```
+4. Run the project. Follow the instructions in each project's README for specific commands and parameters.
+  ```bash
+  $ ../../utils/pintos <project_name> <parameters>
+  ```
+
+## Project Structure
+```
+.
+├── devices/
+├── examples/
+├── filesys/
+├── lib/
+├── misc/
+├── projects/
+│   ├── automated_warehouse/
+│   └── crossroads/
+├── threads/
+├── userprog/
+├── utils/
+├── vm/
+└── README.md
 ```
 
-then run above projects.
-
-1. `../../utils/pintos automated_warehouse 5 1A:2B:3C:4B:5C` to run automated warehouse
-2. `../../utils/pintos crossroads aAB:bCC:cAA:dAD2.7` to run crossroads
+## License
+- This project is based on the **Pintos** developed at Standord University. The original skeleton code is subject to the [License](./LICENSE) provided by the Pintos project.
